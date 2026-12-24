@@ -13,10 +13,17 @@ gsap.registerPlugin(useGSAP, ScrollTrigger);
 const prefersReducedMotion = () =>
   window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** Fait avancer la galerie avec le scroll et renvoie la photo active. */
+/** Même limite que « md » dans Tailwind. */
+const DESKTOP = "(min-width: 768px)";
+
+/**
+ * Ordinateur : le scroll de la page fait avancer les photos.
+ * Mobile : on glisse sur le côté pour changer de photo, et descendre passe à la suite.
+ */
 export function useWorksAnimation(count: number) {
   const rootRef = useRef<HTMLElement>(null);
   const triggerRef = useRef<ScrollTrigger | null>(null);
+  const swipeRef = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
   const clickRef = useClickSound(WORKS_VOLUME);
 
@@ -42,47 +49,70 @@ export function useWorksAnimation(count: number) {
         // Pas de son si on a quitté la galerie (retour en haut, par exemple).
         const trigger = triggerRef.current;
         const inside =
-          trigger && window.scrollY >= trigger.start - 1 && window.scrollY <= trigger.end + 1;
+          !trigger || (window.scrollY >= trigger.start - 1 && window.scrollY <= trigger.end + 1);
         if (inside) clickRef.current();
       };
       render();
 
-      // Les photos rattrapent le scroll en douceur au lieu de le suivre à la lettre.
-      const follow = gsap.quickTo(state, "position", {
-        duration: SMOOTHNESS,
-        ease: SMOOTH_EASE,
-        onUpdate: render,
+      const mm = gsap.matchMedia();
+
+      mm.add(DESKTOP, () => {
+        // Les photos rattrapent le scroll en douceur au lieu de le suivre à la lettre.
+        const follow = gsap.quickTo(state, "position", {
+          duration: SMOOTHNESS,
+          ease: SMOOTH_EASE,
+          onUpdate: render,
+        });
+        const update = (self: ScrollTrigger) => {
+          const target = self.progress * last;
+          if (reduced) {
+            state.position = target;
+            render();
+          } else {
+            follow(target);
+          }
+        };
+
+        triggerRef.current = ScrollTrigger.create({
+          trigger: root,
+          start: "top top",
+          end: "bottom bottom",
+          onUpdate: update,
+          // Les distances dépendent de la taille de l'écran : on replace tout.
+          onRefresh: render,
+          // À l'arrêt du scroll, la photo vers laquelle on allait se cale au centre.
+          snap: {
+            snapTo: 1 / last,
+            inertia: false, // sinon GSAP prolonge l’élan et saute des photos
+            duration: { min: 0.5, max: 1 },
+            delay: 0.05,
+            ease: "sine.out",
+          },
+        });
+
+        return () => {
+          triggerRef.current = null;
+        };
       });
-      const update = (self: ScrollTrigger) => {
-        const target = self.progress * last;
-        if (reduced) {
-          state.position = target;
+
+      // Le navigateur gère le geste (élan, calage) : les photos suivent le doigt.
+      mm.add(`not all and ${DESKTOP}`, () => {
+        const swipe = swipeRef.current;
+        if (!swipe) return;
+        const update = () => {
+          state.position = (swipe.scrollLeft / (swipe.scrollWidth - swipe.clientWidth)) * last;
           render();
-        } else {
-          follow(target);
-        }
-      };
-
-      triggerRef.current = ScrollTrigger.create({
-        trigger: root,
-        start: "top top",
-        end: "bottom bottom",
-        onUpdate: update,
-        // Les distances dépendent de la taille de l'écran : on replace tout.
-        onRefresh: render,
-        // À l'arrêt du scroll, la photo vers laquelle on allait se cale au centre.
-        snap: {
-          snapTo: 1 / last,
-          inertia: false, // sinon GSAP prolonge l’élan et saute des photos
-          duration: { min: 0.5, max: 1 },
-          delay: 0.05,
-          ease: "sine.out",
-        },
+        };
+        update();
+        swipe.addEventListener("scroll", update, { passive: true });
+        window.addEventListener("resize", update);
+        return () => {
+          swipe.removeEventListener("scroll", update);
+          window.removeEventListener("resize", update);
+        };
       });
 
-      return () => {
-        triggerRef.current = null;
-      };
+      return () => mm.revert();
     },
     { scope: rootRef, dependencies: [count, clickRef] },
   );
@@ -101,15 +131,19 @@ export function useWorksAnimation(count: number) {
   );
 
   const goTo = (index: number) => {
+    const progress = index / (count - 1);
+    // D'un bout à l'autre de la galerie, on saute au lieu de tout faire défiler.
+    const behavior =
+      prefersReducedMotion() || Math.abs(index - active) > 2 ? "instant" : "smooth";
     const trigger = triggerRef.current;
-    if (!trigger) return;
-    window.scrollTo({
-      top: trigger.start + (index / (count - 1)) * (trigger.end - trigger.start),
-      // D'un bout à l'autre de la galerie, on saute au lieu de tout faire défiler.
-      behavior:
-        prefersReducedMotion() || Math.abs(index - active) > 2 ? "instant" : "smooth",
-    });
+    const swipe = swipeRef.current;
+    if (trigger) {
+      const top = trigger.start + progress * (trigger.end - trigger.start);
+      window.scrollTo({ top, behavior });
+    } else if (swipe) {
+      swipe.scrollTo({ left: progress * (swipe.scrollWidth - swipe.clientWidth), behavior });
+    }
   };
 
-  return { rootRef, active, goTo };
+  return { rootRef, swipeRef, active, goTo };
 }

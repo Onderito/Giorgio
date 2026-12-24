@@ -1,6 +1,7 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element */
+import type { CSSProperties } from "react";
 import { useSmoothScroll } from "../animations/useSmoothScroll";
 import { useWorksAnimation } from "../animations/useWorksAnimation";
 import { SCROLL_PER_PHOTO, WORKS } from "./config";
@@ -26,7 +27,7 @@ function Line({ children }: { children: string }) {
 }
 
 export default function Works() {
-  const { rootRef, active, goTo } = useWorksAnimation(WORKS.length);
+  const { rootRef, swipeRef, active, goTo } = useWorksAnimation(WORKS.length);
   const scrollToSection = useSmoothScroll();
   const work = WORKS[active];
 
@@ -36,11 +37,16 @@ export default function Works() {
       id="works"
       data-own-scroll
       aria-label="Shot by Gio"
-      className="relative bg-[#1c1c1c] font-mono uppercase text-[#e1e1e1]"
-      style={{ height: `calc(100dvh + ${(WORKS.length - 1) * SCROLL_PER_PHOTO}vh)` }}
+      className="relative h-svh bg-[#1c1c1c] md:h-(--works-height) font-mono uppercase text-[#e1e1e1]"
+      // Sur ordinateur, la section est longue : son scroll fait avancer les photos.
+      style={
+        {
+          "--works-height": `calc(100dvh + ${(WORKS.length - 1) * SCROLL_PER_PHOTO}vh)`,
+        } as CSSProperties
+      }
     >
       {/* La scène reste à l'écran pendant que la section défile. */}
-      <div className="sticky top-0 flex h-dvh items-center justify-center overflow-hidden">
+      <div className="sticky top-0 flex h-full items-center md:h-dvh justify-center overflow-hidden">
         <a
           href="#top"
           onClick={scrollToSection}
@@ -107,6 +113,20 @@ export default function Works() {
               <Line>{work.title}</Line>
               <Line>{work.category}</Line>
             </div>
+          </div>
+        </div>
+
+        {/* Mobile : bande invisible à glisser sur le côté, une case par photo.
+            Toucher un bord amène la photo voisine. */}
+        <div
+          ref={swipeRef}
+          data-swipe
+          className="absolute inset-0 z-10 snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none] md:hidden"
+        >
+          <div className="flex h-full w-max px-[15vw]">
+            {WORKS.map((_, i) => (
+              <div key={i} onClick={() => goTo(i)} className="h-full w-[70vw] snap-center" />
+            ))}
           </div>
         </div>
 
