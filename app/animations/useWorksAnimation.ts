@@ -100,7 +100,10 @@ export function useWorksAnimation(count: number) {
         const swipe = swipeRef.current;
         if (!swipe) return;
         const update = () => {
-          state.position = (swipe.scrollLeft / (swipe.scrollWidth - swipe.clientWidth)) * last;
+          // Bande masquée (l'écran vient de passer en grand) : rien à mesurer.
+          const distance = swipe.scrollWidth - swipe.clientWidth;
+          if (distance <= 0) return;
+          state.position = (swipe.scrollLeft / distance) * last;
           render();
         };
         update();

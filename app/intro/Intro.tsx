@@ -70,13 +70,13 @@ export default function Intro({ images, portrait }: IntroProps) {
 
       <h1
         aria-label={NAME.left + NAME.right}
-        className="flex h-full items-center justify-center text-[clamp(40px,5.3vw,80px)] leading-[1.3] tracking-[-0.04em] [--gap:16px] [--w:clamp(120px,14.55vw,220px)]"
+        className="flex h-full items-center justify-center text-[clamp(40px,5.3vw,80px)] leading-[1.3] tracking-[-0.04em] [--gap:16px] [--w:round(clamp(120px,14.55vw,220px),2px)]"
       >
         <Word side="left" text={NAME.left} />
 
         <span
           data-frame
-          className="invisible mx-[var(--gap)] block h-[calc(var(--w)*295/220)] w-[var(--w)] shrink-0 overflow-hidden rounded-[4px]"
+          className="invisible mx-[var(--gap)] block h-[round(calc(var(--w)*295/220),2px)] w-[var(--w)] shrink-0 overflow-hidden rounded-[4px]"
         >
           <span data-media className="relative block size-full">
             {slides.map((src) => (
@@ -85,7 +85,8 @@ export default function Intro({ images, portrait }: IntroProps) {
                 data-slide
                 src={src}
                 alt=""
-                className="invisible absolute inset-0 size-full object-cover"
+                // 1 px de plus que le cadre, sur fond noir : aucune image précédente ne dépasse au bord.
+                className="invisible absolute -left-px -top-px h-[calc(100%+2px)] w-[calc(100%+2px)] max-w-none bg-black object-cover"
               />
             ))}
           </span>
