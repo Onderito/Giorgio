@@ -4,7 +4,7 @@ import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 import { useRef, useState } from "react";
 import { ROOM, SHUTTER, SHUTTER_VOLUME } from "../intro/config";
-import { getClick, loadSound, setSoundOn, wasSoundTurnedOff } from "../intro/sound";
+import { getAudio, getClick, loadSound, setSoundOn, wasSoundTurnedOff } from "../intro/sound";
 import { createIntroTimeline } from "./introTimeline";
 
 gsap.registerPlugin(useGSAP);
@@ -33,7 +33,7 @@ export function useIntroAnimation(sources: string[]) {
       let cancelled = false;
       let started = false;
       let stop: (() => void) | undefined;
-      const audio = new AudioContext();
+      const audio = getAudio();
 
       const clickSource = getClick();
 
@@ -84,7 +84,11 @@ export function useIntroAnimation(sources: string[]) {
         unlock();
         stop?.();
         startRef.current = () => {};
-        void audio.close();
+        // Coupe les sons déjà programmés si on quitte la page pendant l'intro.
+        void assets.then(([click, shutter]) => {
+          click.stop();
+          shutter.stop();
+        });
       };
     },
     { scope: rootRef },

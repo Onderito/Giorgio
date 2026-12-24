@@ -8,9 +8,31 @@ let soundOn = false;
 
 export const isSoundOn = () => soundOn;
 
+let audio: AudioContext | undefined;
+
+/**
+ * Le lecteur audio de tout le site. Sur iPhone, il ne démarre que pendant un
+ * vrai toucher (pas un glissement) : partagé, il est débloqué partout dès « Entrer ».
+ */
+export function getAudio() {
+  if (audio) return audio;
+  const created = new AudioContext();
+  audio = created;
+  // iOS coupe parfois le son (appel, changement d'app) : le toucher suivant le relance.
+  const wake = () => {
+    if (soundOn && created.state !== "running") void created.resume().catch(() => {});
+  };
+  ["touchend", "click", "keydown"].forEach((name) =>
+    window.addEventListener(name, wake, { passive: true }),
+  );
+  return created;
+}
+
 /** Change le réglage et le retient pour la prochaine visite. */
 export function setSoundOn(value: boolean) {
   soundOn = value;
+  // Appelé pendant un clic : c'est le moment où le navigateur accepte de lancer le son.
+  if (value) void getAudio().resume().catch(() => {});
   try {
     localStorage.setItem(STORAGE_KEY, value ? "on" : "off");
   } catch {
@@ -44,16 +66,18 @@ export function getClick() {
 export type Sound = {
   /** `when` : instant précis sur l'horloge audio (ctx.currentTime). */
   play: (when?: number) => void;
+  /** Coupe le son, même déjà programmé, et libère ce qu'il utilisait. */
+  stop: () => void;
 };
 
 /** Crée la salle et renvoie l'entrée où brancher les sons. */
-function createRoom(ctx: AudioContext, room: Room) {
+function createRoom(ctx: AudioContext, room: Room, output: AudioNode) {
   const rate = ctx.sampleRate;
   const channels = [0, 1].map((channel) => createRoomImpulse(rate, room, channel));
   const buffer = ctx.createBuffer(2, channels[0].length, rate);
   channels.forEach((data, channel) => buffer.copyToChannel(data, channel));
   const convolver = new ConvolverNode(ctx, { buffer, disableNormalization: true });
-  convolver.connect(ctx.destination);
+  convolver.connect(output);
   return convolver;
 }
 
@@ -77,7 +101,9 @@ export async function loadSound(
     const start = samples.findIndex((v) => Math.abs(v) > peak * 0.5);
     const offset = align ? Math.max(0, start / buffer.sampleRate - 0.002) : 0;
 
-    const roomInput = room ? createRoom(ctx, room) : undefined;
+    const output = ctx.createGain();
+    output.connect(ctx.destination);
+    const roomInput = room ? createRoom(ctx, room, output) : undefined;
     let previous: GainNode | undefined;
 
     return {
@@ -91,14 +117,15 @@ export async function loadSound(
         source.buffer = buffer;
         const gain = ctx.createGain();
         gain.gain.value = volume;
-        source.connect(gain).connect(ctx.destination);
+        source.connect(gain).connect(output);
         if (roomInput) gain.connect(roomInput);
         source.start(at, offset);
         previous = gain;
       },
+      stop: () => output.disconnect(),
     };
   } catch {
     // Un son manquant ne doit jamais bloquer l'intro.
-    return { play() {} };
+    return { play() {}, stop() {} };
   }
 }

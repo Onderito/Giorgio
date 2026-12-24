@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { ROOM } from "../intro/config";
-import { getClick, isSoundOn, loadSound, type Sound } from "../intro/sound";
+import { getAudio, getClick, isSoundOn, loadSound, type Sound } from "../intro/sound";
 
 /** Écart minimal entre deux sons (s) : évite la rafale quand on scrolle vite. */
 const MIN_INTERVAL = 0.07;
@@ -12,12 +12,15 @@ export function useClickSound(volume: number, url?: string) {
   const playRef = useRef<() => void>(() => {});
 
   useEffect(() => {
-    const audio = new AudioContext();
+    const audio = getAudio();
+    let closed = false;
+    let waking = false;
     let sound: Sound | undefined;
     let lastPlayed = -Infinity;
     const click = url ? { url, volume: 1 } : getClick();
     void loadSound(audio, click.url, click.volume * volume, ROOM, !url).then((loaded) => {
-      sound = loaded;
+      if (closed) loaded.stop();
+      else sound = loaded;
     });
 
     playRef.current = () => {
@@ -25,13 +28,26 @@ export function useClickSound(volume: number, url?: string) {
       const now = performance.now() / 1000;
       if (now - lastPlayed < MIN_INTERVAL) return;
       lastPlayed = now;
-      if (audio.state === "running") sound?.play();
-      else void audio.resume().then(() => sound?.play());
+      if (audio.state === "running") return sound?.play();
+      // Lecteur en pause : on le relance, sans empiler les sons en attente.
+      if (waking) return;
+      waking = true;
+      const asked = performance.now();
+      audio
+        .resume()
+        .then(() => {
+          if (performance.now() - asked < 300) sound?.play();
+        })
+        .catch(() => {})
+        .finally(() => {
+          waking = false;
+        });
     };
 
     return () => {
       playRef.current = () => {};
-      void audio.close();
+      closed = true;
+      sound?.stop();
     };
   }, [volume, url]);
 
