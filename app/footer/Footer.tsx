@@ -25,7 +25,7 @@ export default function Footer() {
   return (
     <footer
       ref={rootRef}
-      className="relative flex h-dvh items-center justify-center bg-[#1c1c1c] font-mono uppercase text-[#e1e1e1]"
+      className="relative flex h-lvh items-center justify-center bg-[#1c1c1c] font-mono uppercase text-[#e1e1e1]"
     >
       <a
         href="#top"

@@ -41,13 +41,13 @@ export default function Works() {
       // Sur ordinateur, la section est longue : son scroll fait avancer les photos.
       style={
         {
-          "--works-height": `calc(100dvh + ${(WORKS.length - 1) * SCROLL_PER_PHOTO}vh)`,
+          "--works-height": `calc(100lvh + ${(WORKS.length - 1) * SCROLL_PER_PHOTO}vh)`,
         } as CSSProperties
       }
     >
-      {/* La scène reste à l'écran pendant que la section défile. Sur mobile, elle suit
-          la hauteur visible : la photo reste centrée quand la barre du navigateur se replie. */}
-      <div className="sticky top-0 flex h-dvh items-center justify-center overflow-hidden">
+      {/* La scène reste à l'écran pendant que la section défile. Hauteur fixe
+          (lvh) : rien ne bouge quand la barre du navigateur mobile se replie. */}
+      <div className="sticky top-0 flex h-lvh items-center justify-center overflow-hidden">
         <a
           href="#top"
           onClick={scrollToSection}
@@ -58,7 +58,7 @@ export default function Works() {
 
         <div
           data-stage
-          className="relative aspect-[602/536] md:-top-[12px] w-[min(78vw,61.3dvh)] md:w-[min(39.8vw,61.3dvh)]"
+          className="relative aspect-[602/536] md:-top-[12px] w-[min(78vw,61.3lvh)] md:w-[min(39.8vw,61.3lvh)]"
         >
           <ul>
             {WORKS.map(({ src, title }, i) => (

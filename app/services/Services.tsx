@@ -24,7 +24,7 @@ export default function Services() {
       ref={rootRef}
       id="services"
       aria-label="Services"
-      className="relative grid min-h-svh grid-rows-[auto_1fr_auto] bg-[#1c1c1c] px-5 pb-[2svh] pt-[10svh] md:min-h-dvh md:grid-rows-[1fr_auto_1fr] md:py-0 text-[#e1e1e1]"
+      className="relative grid min-h-svh grid-rows-[auto_1fr_auto] bg-[#1c1c1c] px-5 pb-[2svh] pt-[10svh] md:grid-rows-[1fr_auto_1fr] md:py-0 text-[#e1e1e1]"
     >
       <ul
         onMouseLeave={close}

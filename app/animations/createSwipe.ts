@@ -159,7 +159,11 @@ export function createSwipe(area: HTMLElement, { getStep, start, onMove }: Swipe
     glideToGoal();
   };
 
+  let width = window.innerWidth;
   const onResize = () => {
+    // Sur mobile, la barre du navigateur change la hauteur pendant le scroll : on l'ignore.
+    if (window.innerWidth === width) return;
+    width = window.innerWidth;
     stopGlide();
     step = getStep();
     position = goal;

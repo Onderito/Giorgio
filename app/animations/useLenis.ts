@@ -30,6 +30,10 @@ function isInOwnScroll(deltaY: number) {
 /** Scroll fluide sur toute la page, sur la même horloge que GSAP. */
 export function useLenis() {
   useEffect(() => {
+    // Au doigt, le navigateur est déjà fluide : Lenis ne ferait qu'écouter chaque
+    // geste et retarder le scroll.
+    if (ScrollTrigger.isTouch === 1) return;
+
     const instance: Lenis = new Lenis({
       lerp: LERP,
       // false = le navigateur scrolle normalement.

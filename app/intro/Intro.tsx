@@ -39,7 +39,8 @@ export default function Intro({ images, portrait }: IntroProps) {
   return (
     <section
       ref={rootRef}
-      className="relative h-dvh overflow-hidden bg-[#1c1c1c] font-mono uppercase text-[#e1e1e1]"
+      // svh : la hauteur ne change pas quand la barre du navigateur mobile se replie.
+      className="relative h-svh overflow-hidden bg-[#1c1c1c] font-mono uppercase text-[#e1e1e1]"
     >
       {/* Fixe : la navbar reste visible sur les sections suivantes. */}
       <header data-site-nav className="pointer-events-none fixed inset-x-0 top-0 z-50 flex items-center justify-between p-5">
