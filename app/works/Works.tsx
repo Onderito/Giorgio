@@ -37,7 +37,7 @@ export default function Works() {
       id="works"
       data-own-scroll
       aria-label="Shot by Gio"
-      className="relative h-svh bg-[#1c1c1c] md:h-(--works-height) font-mono uppercase text-[#e1e1e1]"
+      className="relative h-lvh bg-[#1c1c1c] md:h-(--works-height) font-mono uppercase text-[#e1e1e1]"
       // Sur ordinateur, la section est longue : son scroll fait avancer les photos.
       style={
         {
@@ -45,8 +45,9 @@ export default function Works() {
         } as CSSProperties
       }
     >
-      {/* La scène reste à l'écran pendant que la section défile. */}
-      <div className="sticky top-0 flex h-full items-center md:h-dvh justify-center overflow-hidden">
+      {/* La scène reste à l'écran pendant que la section défile. Sur mobile, elle suit
+          la hauteur visible : la photo reste centrée quand la barre du navigateur se replie. */}
+      <div className="sticky top-0 flex h-dvh items-center justify-center overflow-hidden">
         <a
           href="#top"
           onClick={scrollToSection}
@@ -57,7 +58,7 @@ export default function Works() {
 
         <div
           data-stage
-          className="relative -top-[12px] aspect-[602/536] w-[min(78vw,61.3dvh)] md:w-[min(39.8vw,61.3dvh)]"
+          className="relative aspect-[602/536] md:-top-[12px] w-[min(78vw,61.3dvh)] md:w-[min(39.8vw,61.3dvh)]"
         >
           <ul>
             {WORKS.map(({ src, title }, i) => (

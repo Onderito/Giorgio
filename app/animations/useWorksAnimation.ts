@@ -18,7 +18,7 @@ const DESKTOP = "(min-width: 768px)";
 
 /** Largeur d'une case de la bande à glisser (0 quand elle est masquée). */
 const getCell = (swipe: HTMLElement) =>
-  swipe.querySelector<HTMLElement>("[data-cell]")?.offsetWidth ?? 0;
+  swipe.querySelector("[data-cell]")?.getBoundingClientRect().width ?? 0;
 
 /**
  * Ordinateur : le scroll de la page fait avancer les photos.
