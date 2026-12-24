@@ -24,11 +24,14 @@ export const WORKS: Work[] = [
   })),
 ];
 
-/**
- * Mobile : la galerie tourne en boucle. La bande à glisser contient plusieurs
- * tours, et on revient sans bruit à celui du milieu à chaque arrêt.
- */
-export const SWIPE_LOOPS = 5;
+/** Mobile : ce qui se passe quand le doigt lâche la photo. */
+export const SWIPE = {
+  /** Frein de l'élan : plus haut = la galerie s'arrête plus vite. */
+  resistance: 2500,
+  /** Temps pour se poser au centre, en secondes. */
+  minDuration: 0.45,
+  maxDuration: 1.1,
+};
 
 /** Distance de scroll pour passer d'une photo à la suivante, en % de l'écran. */
 export const SCROLL_PER_PHOTO = 40;

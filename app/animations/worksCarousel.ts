@@ -12,7 +12,8 @@ const FAR_OPACITY = 0.3;
 /**
  * Renvoie une fonction qui place toutes les photos pour une position donnée
  * (0 = première photo, 1.5 = entre la deuxième et la troisième).
- * Seuls transform et opacity changent.
+ * Seuls transform et opacity changent. `layers` confie les photos à la carte
+ * graphique : Safari ne les redessine plus à chaque image.
  */
 export function createWorksCarousel(root: HTMLElement) {
   const q = gsap.utils.selector(root);
@@ -29,11 +30,17 @@ export function createWorksCarousel(root: HTMLElement) {
   const wrap = gsap.utils.wrap(-count / 2, count / 2);
   const mix = gsap.utils.interpolate;
 
-  return (position: number) => {
+  const measure = () => {
     const width = stage.offsetWidth;
     const small = width * SMALL.x;
-    const first = (width + small) / 2 + window.innerWidth * GAP.center;
-    const next = small + window.innerWidth * GAP.side;
+    return {
+      first: (width + small) / 2 + window.innerWidth * GAP.center,
+      next: small + window.innerWidth * GAP.side,
+    };
+  };
+
+  const place = (position: number, layers = false) => {
+    const { first, next } = measure();
 
     items.forEach((item, i) => {
       const offset = wrap(i - position);
@@ -63,11 +70,15 @@ export function createWorksCarousel(root: HTMLElement) {
         scaleX,
         scaleY,
         autoAlpha: opacity,
+        force3D: layers,
       });
       // Le cadre change de format : l'image compense pour ne pas être déformée.
-      gsap.set(item.image, { scaleY: scaleX / scaleY });
+      gsap.set(item.image, { scaleY: scaleX / scaleY, force3D: layers });
       gsap.set(item.left, { opacity: offset < 0 ? side : 0 });
       gsap.set(item.right, { opacity: offset > 0 ? side : 0 });
     });
   };
+
+  /** Distance entre la photo du centre et sa voisine. */
+  return { place, getStep: () => measure().first };
 }

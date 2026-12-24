@@ -2,23 +2,21 @@
 
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
+import { Draggable } from "gsap/Draggable";
+import { InertiaPlugin } from "gsap/InertiaPlugin";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useRef, useState } from "react";
-import { SMOOTH_EASE, SMOOTHNESS, SWIPE_LOOPS, WORKS_VOLUME } from "../works/config";
+import { SMOOTH_EASE, SMOOTHNESS, SWIPE, WORKS_VOLUME } from "../works/config";
 import { useClickSound } from "./useClickSound";
 import { createWorksCarousel } from "./worksCarousel";
 
-gsap.registerPlugin(useGSAP, ScrollTrigger);
+gsap.registerPlugin(useGSAP, ScrollTrigger, Draggable, InertiaPlugin);
 
 const prefersReducedMotion = () =>
   window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Même limite que « md » dans Tailwind. */
 const DESKTOP = "(min-width: 768px)";
-
-/** Largeur d'une case de la bande à glisser (0 quand elle est masquée). */
-const getCell = (swipe: HTMLElement) =>
-  swipe.querySelector("[data-cell]")?.getBoundingClientRect().width ?? 0;
 
 /**
  * Ordinateur : le scroll de la page fait avancer les photos.
@@ -38,13 +36,14 @@ export function useWorksAnimation(count: number) {
 
       const last = count - 1;
       const reduced = prefersReducedMotion();
-      const place = createWorksCarousel(root);
+      const { place, getStep } = createWorksCarousel(root);
       const state = { position: 0 };
       let current = 0;
+      let layers = false;
 
       const render = () => {
         // Mouvement réduit : on passe d'une photo à l'autre sans glissement.
-        place(reduced ? Math.round(state.position) : state.position);
+        place(reduced ? Math.round(state.position) : state.position, layers);
 
         // En boucle, on arrive à « count » entre la dernière et la première.
         const index = Math.round(state.position) % count;
@@ -94,68 +93,81 @@ export function useWorksAnimation(count: number) {
             ease: "sine.out",
           },
         });
+        // En venant du mobile, on repart de la photo qui correspond au scroll.
+        state.position = triggerRef.current.progress * last;
+        render();
 
         return () => {
           triggerRef.current = null;
         };
       });
 
-      // Le navigateur gère le geste (élan, calage) : les photos suivent le doigt.
+      // Les photos suivent le doigt, gardent leur élan, puis se posent au centre.
       mm.add(`not all and ${DESKTOP}`, () => {
         const swipe = swipeRef.current;
         if (!swipe) return;
-        const middle = Math.floor(SWIPE_LOOPS / 2) * count;
-        // En cases depuis le début de la bande. On garde la photo en cours.
-        let raw = middle + current;
-        let touching = false;
-        let timer: ReturnType<typeof setTimeout> | undefined;
+        layers = true;
+        // On fait glisser un élément invisible, dont la position place les photos.
+        const proxy = document.createElement("div");
+        let step = getStep();
+        gsap.set(proxy, { x: -current * step });
 
-        const jump = () => swipe.scrollTo({ left: raw * getCell(swipe), behavior: "instant" });
-        const settle = () => {
-          if (touching) return;
-          const centered = middle + gsap.utils.wrap(0, count, raw);
-          if (Math.abs(centered - raw) < 0.5) return;
-          raw = centered;
-          jump();
-        };
+        const getRaw = () => -Number(gsap.getProperty(proxy, "x")) / step;
         const update = () => {
-          const cell = getCell(swipe);
-          // Bande masquée (l'écran vient de passer en grand) : rien à mesurer.
-          if (!cell) return;
-          raw = swipe.scrollLeft / cell;
-          state.position = gsap.utils.wrap(0, count, raw);
+          state.position = gsap.utils.wrap(0, count, getRaw());
           render();
-          clearTimeout(timer);
-          timer = setTimeout(settle, 150);
-        };
-        const onTouchStart = () => {
-          touching = true;
-        };
-        const onTouchEnd = (event: TouchEvent) => {
-          touching = event.touches.length > 0;
-          clearTimeout(timer);
-          timer = setTimeout(settle, 150);
         };
         const onResize = () => {
-          if (!getCell(swipe)) return;
-          raw = Math.round(raw);
-          jump();
-          render();
+          gsap.killTweensOf(proxy);
+          const raw = Math.round(getRaw());
+          step = getStep();
+          gsap.set(proxy, { x: -raw * step });
+          update();
         };
-
-        jump();
         update();
-        swipe.addEventListener("scroll", update, { passive: true });
-        swipe.addEventListener("touchstart", onTouchStart, { passive: true });
+
+        /** Pose la photo la plus proche au centre, ou sa voisine. */
+        const settle = (direction = 0) =>
+          gsap.to(proxy, {
+            x: -(Math.round(getRaw()) + direction) * step,
+            duration: SWIPE.minDuration,
+            ease: "power3.out",
+            overwrite: true,
+            onUpdate: update,
+          });
+        // Doigt posé pendant l'élan, puis la page descend : la photo se recale quand même.
+        const check = gsap.delayedCall(0.1, () => {
+          if (!draggable.isPressed && !gsap.isTweening(proxy)) settle();
+        });
+
+        const [draggable] = Draggable.create(proxy, {
+          type: "x",
+          trigger: swipe,
+          inertia: true,
+          throwResistance: SWIPE.resistance,
+          minDuration: SWIPE.minDuration,
+          maxDuration: SWIPE.maxDuration,
+          overshootTolerance: 0,
+          snap: { x: (value: number) => Math.round(value / step) * step },
+          onDrag: update,
+          onThrowUpdate: update,
+          // Toucher un bord amène la photo voisine.
+          onClick: (event: PointerEvent) => {
+            const side = event.clientX / window.innerWidth;
+            settle(side < 0.15 ? -1 : side > 0.85 ? 1 : 0);
+          },
+        });
+        const onTouchEnd = () => check.restart(true);
         swipe.addEventListener("touchend", onTouchEnd, { passive: true });
         swipe.addEventListener("touchcancel", onTouchEnd, { passive: true });
         window.addEventListener("resize", onResize);
         return () => {
-          clearTimeout(timer);
-          swipe.removeEventListener("scroll", update);
-          swipe.removeEventListener("touchstart", onTouchStart);
+          layers = false;
           swipe.removeEventListener("touchend", onTouchEnd);
           swipe.removeEventListener("touchcancel", onTouchEnd);
+          check.kill();
+          draggable.kill();
+          gsap.killTweensOf(proxy);
           window.removeEventListener("resize", onResize);
         };
       });
@@ -179,22 +191,15 @@ export function useWorksAnimation(count: number) {
   );
 
   const goTo = (index: number) => {
+    // Sur mobile, c'est le glissement qui change de photo.
     const trigger = triggerRef.current;
-    const swipe = swipeRef.current;
-    // Sur mobile, le chemin le plus court peut passer par la fin de la boucle.
-    const steps = trigger
-      ? index - active
-      : gsap.utils.wrap(-count / 2, count / 2, index - active);
-    // D'un bout à l'autre de la galerie, on saute au lieu de tout faire défiler.
-    const behavior = prefersReducedMotion() || Math.abs(steps) > 2 ? "instant" : "smooth";
-
-    if (trigger) {
-      const top = trigger.start + (index / (count - 1)) * (trigger.end - trigger.start);
-      window.scrollTo({ top, behavior });
-    } else if (swipe) {
-      const cell = getCell(swipe);
-      swipe.scrollTo({ left: (Math.round(swipe.scrollLeft / cell) + steps) * cell, behavior });
-    }
+    if (!trigger) return;
+    window.scrollTo({
+      top: trigger.start + (index / (count - 1)) * (trigger.end - trigger.start),
+      // D'un bout à l'autre de la galerie, on saute au lieu de tout faire défiler.
+      behavior:
+        prefersReducedMotion() || Math.abs(index - active) > 2 ? "instant" : "smooth",
+    });
   };
 
   return { rootRef, swipeRef, active, goTo };

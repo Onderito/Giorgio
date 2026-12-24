@@ -4,7 +4,7 @@
 import type { CSSProperties } from "react";
 import { useSmoothScroll } from "../animations/useSmoothScroll";
 import { useWorksAnimation } from "../animations/useWorksAnimation";
-import { SCROLL_PER_PHOTO, SWIPE_LOOPS, WORKS } from "./config";
+import { SCROLL_PER_PHOTO, WORKS } from "./config";
 
 /** Même tracé pour les quatre coins, simplement tourné. */
 const CORNERS = [
@@ -117,24 +117,8 @@ export default function Works() {
           </div>
         </div>
 
-        {/* Mobile : bande invisible à glisser sur le côté, sans fin, une case par photo.
-            Toucher un bord amène la photo voisine. */}
-        <div
-          ref={swipeRef}
-          data-swipe
-          className="absolute inset-0 z-10 snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none] md:hidden"
-        >
-          <div className="flex h-full w-max px-[15vw]">
-            {Array.from({ length: WORKS.length * SWIPE_LOOPS }, (_, i) => (
-              <div
-                key={i}
-                data-cell
-                onClick={() => goTo(i % WORKS.length)}
-                className="h-full w-[70vw] snap-center"
-              />
-            ))}
-          </div>
-        </div>
+        {/* Mobile : zone à glisser sur le côté. Descendre reste géré par le navigateur. */}
+        <div ref={swipeRef} data-swipe className="absolute inset-0 z-10 touch-pan-y md:hidden" />
 
         <a
           href="#services"
