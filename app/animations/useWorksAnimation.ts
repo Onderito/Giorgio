@@ -4,7 +4,7 @@ import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useRef, useState } from "react";
-import { SMOOTH_EASE, SMOOTHNESS, WORKS_VOLUME } from "../works/config";
+import { SMOOTH_EASE, SMOOTHNESS, SWIPE_LOOPS, WORKS_VOLUME } from "../works/config";
 import { useClickSound } from "./useClickSound";
 import { createWorksCarousel } from "./worksCarousel";
 
@@ -15,6 +15,10 @@ const prefersReducedMotion = () =>
 
 /** Même limite que « md » dans Tailwind. */
 const DESKTOP = "(min-width: 768px)";
+
+/** Largeur d'une case de la bande à glisser (0 quand elle est masquée). */
+const getCell = (swipe: HTMLElement) =>
+  swipe.querySelector<HTMLElement>("[data-cell]")?.offsetWidth ?? 0;
 
 /**
  * Ordinateur : le scroll de la page fait avancer les photos.
@@ -42,7 +46,8 @@ export function useWorksAnimation(count: number) {
         // Mouvement réduit : on passe d'une photo à l'autre sans glissement.
         place(reduced ? Math.round(state.position) : state.position);
 
-        const index = Math.round(state.position);
+        // En boucle, on arrive à « count » entre la dernière et la première.
+        const index = Math.round(state.position) % count;
         if (index === current) return;
         current = index;
         setActive(index);
@@ -99,19 +104,59 @@ export function useWorksAnimation(count: number) {
       mm.add(`not all and ${DESKTOP}`, () => {
         const swipe = swipeRef.current;
         if (!swipe) return;
+        const middle = Math.floor(SWIPE_LOOPS / 2) * count;
+        // En cases depuis le début de la bande. On garde la photo en cours.
+        let raw = middle + current;
+        let touching = false;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+
+        const jump = () => swipe.scrollTo({ left: raw * getCell(swipe), behavior: "instant" });
+        const settle = () => {
+          if (touching) return;
+          const centered = middle + gsap.utils.wrap(0, count, raw);
+          if (Math.abs(centered - raw) < 0.5) return;
+          raw = centered;
+          jump();
+        };
         const update = () => {
+          const cell = getCell(swipe);
           // Bande masquée (l'écran vient de passer en grand) : rien à mesurer.
-          const distance = swipe.scrollWidth - swipe.clientWidth;
-          if (distance <= 0) return;
-          state.position = (swipe.scrollLeft / distance) * last;
+          if (!cell) return;
+          raw = swipe.scrollLeft / cell;
+          state.position = gsap.utils.wrap(0, count, raw);
+          render();
+          clearTimeout(timer);
+          timer = setTimeout(settle, 150);
+        };
+        const onTouchStart = () => {
+          touching = true;
+        };
+        const onTouchEnd = (event: TouchEvent) => {
+          touching = event.touches.length > 0;
+          clearTimeout(timer);
+          timer = setTimeout(settle, 150);
+        };
+        const onResize = () => {
+          if (!getCell(swipe)) return;
+          raw = Math.round(raw);
+          jump();
           render();
         };
+
+        jump();
         update();
         swipe.addEventListener("scroll", update, { passive: true });
-        window.addEventListener("resize", update);
+        swipe.addEventListener("touchstart", onTouchStart, { passive: true });
+        swipe.addEventListener("touchend", onTouchEnd, { passive: true });
+        swipe.addEventListener("touchcancel", onTouchEnd, { passive: true });
+        window.addEventListener("resize", onResize);
         return () => {
+          clearTimeout(timer);
           swipe.removeEventListener("scroll", update);
-          window.removeEventListener("resize", update);
+          swipe.removeEventListener("touchstart", onTouchStart);
+          swipe.removeEventListener("touchend", onTouchEnd);
+          swipe.removeEventListener("touchcancel", onTouchEnd);
+          window.removeEventListener("resize", onResize);
         };
       });
 
@@ -134,17 +179,21 @@ export function useWorksAnimation(count: number) {
   );
 
   const goTo = (index: number) => {
-    const progress = index / (count - 1);
-    // D'un bout à l'autre de la galerie, on saute au lieu de tout faire défiler.
-    const behavior =
-      prefersReducedMotion() || Math.abs(index - active) > 2 ? "instant" : "smooth";
     const trigger = triggerRef.current;
     const swipe = swipeRef.current;
+    // Sur mobile, le chemin le plus court peut passer par la fin de la boucle.
+    const steps = trigger
+      ? index - active
+      : gsap.utils.wrap(-count / 2, count / 2, index - active);
+    // D'un bout à l'autre de la galerie, on saute au lieu de tout faire défiler.
+    const behavior = prefersReducedMotion() || Math.abs(steps) > 2 ? "instant" : "smooth";
+
     if (trigger) {
-      const top = trigger.start + progress * (trigger.end - trigger.start);
+      const top = trigger.start + (index / (count - 1)) * (trigger.end - trigger.start);
       window.scrollTo({ top, behavior });
     } else if (swipe) {
-      swipe.scrollTo({ left: progress * (swipe.scrollWidth - swipe.clientWidth), behavior });
+      const cell = getCell(swipe);
+      swipe.scrollTo({ left: (Math.round(swipe.scrollLeft / cell) + steps) * cell, behavior });
     }
   };
 

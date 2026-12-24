@@ -24,6 +24,12 @@ export const WORKS: Work[] = [
   })),
 ];
 
+/**
+ * Mobile : la galerie tourne en boucle. La bande à glisser contient plusieurs
+ * tours, et on revient sans bruit à celui du milieu à chaque arrêt.
+ */
+export const SWIPE_LOOPS = 5;
+
 /** Distance de scroll pour passer d'une photo à la suivante, en % de l'écran. */
 export const SCROLL_PER_PHOTO = 40;
 
