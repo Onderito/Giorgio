@@ -2,15 +2,14 @@
 
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
-import { Draggable } from "gsap/Draggable";
-import { InertiaPlugin } from "gsap/InertiaPlugin";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useRef, useState } from "react";
-import { SMOOTH_EASE, SMOOTHNESS, SWIPE, WORKS_VOLUME } from "../works/config";
+import { SMOOTH_EASE, SMOOTHNESS, WORKS_VOLUME } from "../works/config";
+import { createSwipe } from "./createSwipe";
 import { useClickSound } from "./useClickSound";
 import { createWorksCarousel } from "./worksCarousel";
 
-gsap.registerPlugin(useGSAP, ScrollTrigger, Draggable, InertiaPlugin);
+gsap.registerPlugin(useGSAP, ScrollTrigger);
 
 const prefersReducedMotion = () =>
   window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -107,68 +106,17 @@ export function useWorksAnimation(count: number) {
         const swipe = swipeRef.current;
         if (!swipe) return;
         layers = true;
-        // On fait glisser un élément invisible, dont la position place les photos.
-        const proxy = document.createElement("div");
-        let step = getStep();
-        gsap.set(proxy, { x: -current * step });
-
-        const getRaw = () => -Number(gsap.getProperty(proxy, "x")) / step;
-        const update = () => {
-          state.position = gsap.utils.wrap(0, count, getRaw());
-          render();
-        };
-        const onResize = () => {
-          gsap.killTweensOf(proxy);
-          const raw = Math.round(getRaw());
-          step = getStep();
-          gsap.set(proxy, { x: -raw * step });
-          update();
-        };
-        update();
-
-        /** Pose la photo la plus proche au centre, ou sa voisine. */
-        const settle = (direction = 0) =>
-          gsap.to(proxy, {
-            x: -(Math.round(getRaw()) + direction) * step,
-            duration: SWIPE.minDuration,
-            ease: "power3.out",
-            overwrite: true,
-            onUpdate: update,
-          });
-        // Doigt posé pendant l'élan, puis la page descend : la photo se recale quand même.
-        const check = gsap.delayedCall(0.1, () => {
-          if (!draggable.isPressed && !gsap.isTweening(proxy)) settle();
-        });
-
-        const [draggable] = Draggable.create(proxy, {
-          type: "x",
-          trigger: swipe,
-          inertia: true,
-          throwResistance: SWIPE.resistance,
-          minDuration: SWIPE.minDuration,
-          maxDuration: SWIPE.maxDuration,
-          overshootTolerance: 0,
-          snap: { x: (value: number) => Math.round(value / step) * step },
-          onDrag: update,
-          onThrowUpdate: update,
-          // Toucher un bord amène la photo voisine.
-          onClick: (event: PointerEvent) => {
-            const side = event.clientX / window.innerWidth;
-            settle(side < 0.15 ? -1 : side > 0.85 ? 1 : 0);
+        const stop = createSwipe(swipe, {
+          getStep,
+          start: current,
+          onMove: (position) => {
+            state.position = gsap.utils.wrap(0, count, position);
+            render();
           },
         });
-        const onTouchEnd = () => check.restart(true);
-        swipe.addEventListener("touchend", onTouchEnd, { passive: true });
-        swipe.addEventListener("touchcancel", onTouchEnd, { passive: true });
-        window.addEventListener("resize", onResize);
         return () => {
           layers = false;
-          swipe.removeEventListener("touchend", onTouchEnd);
-          swipe.removeEventListener("touchcancel", onTouchEnd);
-          check.kill();
-          draggable.kill();
-          gsap.killTweensOf(proxy);
-          window.removeEventListener("resize", onResize);
+          stop();
         };
       });
 

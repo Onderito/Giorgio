@@ -24,13 +24,14 @@ export const WORKS: Work[] = [
   })),
 ];
 
-/** Mobile : ce qui se passe quand le doigt lâche la photo. */
+/** Mobile : réglages du glissement au doigt. */
 export const SWIPE = {
-  /** Frein de l'élan : plus haut = la galerie s'arrête plus vite. */
-  resistance: 2500,
-  /** Temps pour se poser au centre, en secondes. */
-  minDuration: 0.45,
-  maxDuration: 1.1,
+  /** Vivacité quand on lâche : 7 = très doux, 9 = souple, 12 = nerveux. */
+  stiffness: 9,
+  /** Vitesse (px/ms) à partir de laquelle un petit coup change de photo. */
+  flick: 0.2,
+  /** Tolérance à l'arc du pouce : plus bas = plus de gestes en biais acceptés. */
+  tilt: 0.5,
 };
 
 /** Distance de scroll pour passer d'une photo à la suivante, en % de l'écran. */
