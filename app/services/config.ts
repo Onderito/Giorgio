@@ -57,6 +57,9 @@ export const SERVICES: Service[] = [
   },
 ];
 
+/** Cran joué en arrivant sur un service : trois fois plus discret que la galerie (0.5). */
+export const HOVER_VOLUME = 0.16;
+
 /** Affiché sur mobile à la place de la description, tant qu'aucun service n'est touché. */
 export const HINT = "Tap a service to see the details, then book on Instagram.";
 

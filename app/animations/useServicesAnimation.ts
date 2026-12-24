@@ -2,11 +2,16 @@
 
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { HOVER_VOLUME } from "../services/config";
 import { rollLabel } from "./rollLabel";
 import { createServiceRow } from "./serviceRow";
+import { useClickSound } from "./useClickSound";
 
 gsap.registerPlugin(useGSAP);
+
+/** Temps passé sur une ligne avant le son (ms) : traverser la liste reste silencieux. */
+const SOUND_DELAY = 70;
 
 const prefersReducedMotion = () =>
   window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -25,6 +30,14 @@ export function useServicesAnimation() {
   // Le premier texte du bouton est le texte général, avant tout survol.
   const label = chosen === null ? 0 : chosen + 1;
   const labelRef = useRef<number | null>(null);
+
+  const hoverRef = useClickSound(HOVER_VOLUME);
+
+  useEffect(() => {
+    if (active === null) return;
+    const timer = setTimeout(() => hoverRef.current(), SOUND_DELAY);
+    return () => clearTimeout(timer);
+  }, [active, hoverRef]);
 
   const open = (index: number) => {
     setActive(index);
