@@ -105,11 +105,13 @@ export function useWorksAnimation(count: number) {
       mm.add(`not all and ${DESKTOP}`, () => {
         const swipe = swipeRef.current;
         if (!swipe) return;
-        layers = true;
         const stop = createSwipe(swipe, {
           getStep,
           start: current,
-          onMove: (position) => {
+          onMove: (position, moving) => {
+            // Sur la carte graphique seulement pendant le geste : Safari vide cette
+            // mémoire quand la section quitte l'écran, et ferait un flash au retour.
+            layers = moving;
             state.position = gsap.utils.wrap(0, count, position);
             render();
           },

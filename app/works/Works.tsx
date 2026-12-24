@@ -79,7 +79,8 @@ export default function Works() {
                     src={src}
                     alt=""
                     loading="lazy"
-                    decoding="async"
+                    // Décodée avant d'être affichée : pas de vide au retour sur la section.
+                    decoding="sync"
                     className="size-full object-cover"
                   />
                 </button>

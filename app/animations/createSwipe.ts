@@ -11,8 +11,11 @@ type SwipeOptions = {
   getStep: () => number;
   /** Photo de départ. */
   start: number;
-  /** Position en photos, sans limite : 41.5 = entre la 41e et la 42e case. */
-  onMove: (position: number) => void;
+  /**
+   * Position en photos, sans limite : 41.5 = entre la 41e et la 42e case.
+   * `moving` est faux quand la photo est posée.
+   */
+  onMove: (position: number, moving: boolean) => void;
 };
 
 /**
@@ -39,7 +42,7 @@ export function createSwipe(area: HTMLElement, { getStep, start, onMove }: Swipe
   const glideToGoal = (speed = 0) => {
     stopGlide();
     const from = position - goal;
-    if (from === 0) return;
+    if (from === 0) return onMove(position, false);
     // Amorti critique : la raideur s'adapte pour garder la vitesse de départ.
     const toward = Math.max(0, -speed * Math.sign(from));
     const stiffness = gsap.utils.clamp(
@@ -56,7 +59,7 @@ export function createSwipe(area: HTMLElement, { getStep, start, onMove }: Swipe
       const rest = (from + slope * time) * Math.exp(-stiffness * time);
       const done = Math.abs(rest) < 0.0005;
       position = done ? goal : goal + rest;
-      onMove(position);
+      onMove(position, !done);
       if (done) stopGlide();
     };
     gsap.ticker.add(glide);
@@ -91,7 +94,7 @@ export function createSwipe(area: HTMLElement, { getStep, start, onMove }: Swipe
     samples.push({ x, time });
     samples = samples.filter((sample) => time - sample.time <= SPEED_WINDOW);
     position = grabbed - (x - origin.x) / step;
-    onMove(position);
+    onMove(position, true);
     return true;
   };
 
@@ -160,7 +163,7 @@ export function createSwipe(area: HTMLElement, { getStep, start, onMove }: Swipe
     stopGlide();
     step = getStep();
     position = goal;
-    onMove(position);
+    onMove(position, false);
   };
 
   area.addEventListener("touchstart", onTouchStart, { passive: true });
@@ -170,7 +173,7 @@ export function createSwipe(area: HTMLElement, { getStep, start, onMove }: Swipe
   area.addEventListener("mousedown", onMouseDown);
   area.addEventListener("click", onClick);
   window.addEventListener("resize", onResize);
-  onMove(position);
+  onMove(position, false);
 
   return () => {
     stopGlide();

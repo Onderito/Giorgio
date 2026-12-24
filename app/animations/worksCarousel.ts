@@ -47,7 +47,10 @@ export function createWorksCarousel(root: HTMLElement) {
       const distance = Math.abs(offset);
 
       if (distance >= 3) {
-        if (!item.hidden) gsap.set(item.el, { autoAlpha: 0 });
+        if (!item.hidden) {
+          gsap.set(item.el, { autoAlpha: 0, x: 0, force3D: false });
+          gsap.set(item.image, { scaleY: 1, force3D: false });
+        }
         item.hidden = true;
         return;
       }
